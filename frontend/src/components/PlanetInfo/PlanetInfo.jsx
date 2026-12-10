@@ -1,279 +1,178 @@
-import React from 'react';
-import { Card, Typography, IconButton, Box, Grid } from '@mui/material';
-import { styled } from '@mui/material/styles';
-import CloseIcon from '@mui/icons-material/Close';
-import StraightenIcon from '@mui/icons-material/Straighten';
-import ScaleIcon from '@mui/icons-material/Scale';
-import PublicIcon from '@mui/icons-material/Public';
-import AcUnitIcon from '@mui/icons-material/AcUnit';
-import NightsStayIcon from '@mui/icons-material/NightsStay';
-import SpeedIcon from '@mui/icons-material/Speed';
-import WaterIcon from '@mui/icons-material/Water';
-import ArrowRightIcon from '@mui/icons-material/ArrowRight';
+import { useEffect, useRef } from 'react';
+import { usePlanetContext } from '../../context/PlanetContext';
+import { getAdjacentBody } from '../../data/planetsData';
+import { formatHours, formatNumber } from '../../utils/format';
+import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from '../Icons/Icons';
+import { SkyPosition } from '../SkyPosition/SkyPosition';
+import DataValue from './DataValue';
+import './PlanetInfo.css';
 
-const StyledCard = styled(Card)(({ planetcolor }) => ({
-  position: 'fixed',
-  right: 32,
-  bottom: 32,
-  width: '70%',
-  maxWidth: 1000,
-  padding: 32,
-  background: 'rgba(10, 10, 46, 0.85)',
-  backdropFilter: 'blur(12px)',
-  color: '#fff',
-  borderRadius: 24,
-  border: '1px solid rgba(255, 255, 255, 0.15)',
-  boxShadow: `0 8px 32px rgba(0, 0, 0, 0.4), 0 0 20px ${planetcolor}33`,
-  animation: 'slideIn 0.3s ease-out',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '24px',
-  '@keyframes slideIn': {
-    from: {
-      transform: 'translateY(100%)',
-      opacity: 0,
+/*
+ * Cada linha combina o valor da API (quando disponível) com um valor de referência local.
+ * - apiValue: undefined = a API não fornece este dado; null = fornece, mas veio vazio
+ * - localValue: usado como fallback (ou como único valor, para dados que a API não tem)
+ */
+const buildSections = (body, api) => {
+  const physical = api?.caracteristicasFisicas;
+  const gravity = api?.gravidade;
+  const orbit = api?.orbita;
+  const isSun = body.id === 'sol';
+  const isMoon = body.id === 'lua';
+
+  return [
+    {
+      title: 'Físico',
+      rows: [
+        { label: 'Massa', apiValue: physical?.massa ?? null, localValue: `${body.mass} kg` },
+        { label: 'Volume', apiValue: physical?.volume ?? null },
+        { label: 'Densidade', apiValue: physical?.densidade ?? null },
+        { label: 'Raio médio', apiValue: physical?.raioMedio ?? null, localValue: `${formatNumber(body.diameter / 2, 0)} km` },
+        { label: 'Gravidade na superfície', apiValue: gravity?.superficial ?? null, localValue: `${formatNumber(body.gravity)} m/s²` },
+        { label: 'Velocidade de escape', apiValue: gravity?.velocidadeEscape ?? null }
+      ]
     },
-    to: {
-      transform: 'translateY(0)',
-      opacity: 1,
+    {
+      title: isSun ? 'Rotação' : 'Órbita e rotação',
+      rows: [
+        !isSun && {
+          label: isMoon ? 'Distância da Terra' : 'Distância média do Sol',
+          apiValue: orbit?.distanciaMedia ?? null,
+          localValue: isMoon ? null : `${formatNumber(body.distanceFromSun, 1)} milhões de km`
+        },
+        !isSun && { label: 'Período orbital', apiValue: orbit?.periodoOrbital ?? null, localValue: `${formatNumber(body.orbitalPeriod, 1)} dias` },
+        { label: 'Período de rotação', apiValue: orbit?.periodoRotacao ?? null, localValue: formatHours(body.rotationPeriod) },
+        { label: 'Inclinação axial', apiValue: orbit?.inclinacaoAxial ?? null },
+        !isSun && { label: 'Excentricidade', apiValue: orbit?.excentricidade ?? null }
+      ].filter(Boolean)
     },
-  },
-  zIndex: 1000,
-}));
-
-const Title = styled(Typography)(({ planetcolor }) => ({
-  fontSize: '3rem',
-  fontWeight: 700,
-  color: planetcolor,
-  textShadow: `0 0 20px ${planetcolor}66`,
-  letterSpacing: '1px',
-  textAlign: 'center',
-  marginBottom: 8,
-}));
-
-const MainContent = styled(Box)({
-  display: 'grid',
-  gridTemplateColumns: 'repeat(3, 1fr)',
-  gap: '24px',
-  alignContent: 'start',
-  padding: '0 8px',
-});
-
-const InfoSection = styled(Box)(({ planetcolor }) => ({
-  padding: 24,
-  borderRadius: 16,
-  background: 'rgba(255, 255, 255, 0.03)',
-  border: '1px solid rgba(255, 255, 255, 0.1)',
-  transition: 'all 0.3s ease',
-  height: 'fit-content',
-  position: 'relative',
-  overflow: 'hidden',
-  minHeight: '180px',
-  display: 'flex',
-  flexDirection: 'column',
-  '&:before': {
-    content: '""',
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    width: '100%',
-    height: '4px',
-    background: `linear-gradient(90deg, ${planetcolor}66, transparent)`,
-  },
-  '&:after': {
-    content: '""',
-    position: 'absolute',
-    top: 4,
-    left: 0,
-    width: '100%',
-    height: '100%',
-    background: `radial-gradient(circle at top left, ${planetcolor}11, transparent 70%)`,
-    pointerEvents: 'none',
-  },
-  '&:hover': {
-    background: 'rgba(255, 255, 255, 0.05)',
-    transform: 'translateY(-2px)',
-    boxShadow: `0 4px 25px ${planetcolor}22`,
-    '&:before': {
-      background: `linear-gradient(90deg, ${planetcolor}, ${planetcolor}44)`,
+    {
+      title: 'Ambiente',
+      rows: [
+        {
+          label: isSun ? 'Temperatura da superfície' : 'Temperatura média',
+          apiValue: api?.temperatura?.media ?? null,
+          localValue: `${formatNumber(body.averageTemp, 0)} °C`
+        },
+        { label: 'Atmosfera', localValue: body.atmosphere },
+        !isSun && !isMoon && {
+          label: 'Luas conhecidas',
+          apiValue: api ? String(api.luas.quantidade) : null,
+          localValue: String(body.moons)
+        }
+      ].filter(Boolean)
     },
-  },
-}));
+    {
+      title: 'Exploração',
+      rows: [{ label: 'Missões', localValue: body.missions }]
+    }
+  ];
+};
 
-const InfoLabel = styled(Typography)({
-  fontSize: '1.1rem',
-  color: 'rgba(255, 255, 255, 0.9)',
-  marginBottom: 16,
-  textTransform: 'uppercase',
-  letterSpacing: '1.5px',
-  display: 'flex',
-  alignItems: 'center',
-  gap: '12px',
-  position: 'relative',
-  paddingBottom: '12px',
-  borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
-  '& .MuiSvgIcon-root': {
-    fontSize: '1.4rem',
-    color: 'inherit',
-  },
-});
+const InfoRow = ({ row, loading }) => {
+  const fromApi = row.apiValue !== undefined;
+  if (fromApi && loading) {
+    return (
+      <div className="info-row">
+        <dt>{row.label}</dt>
+        <dd><span className="skeleton" /></dd>
+      </div>
+    );
+  }
 
-const DataItem = styled(Box)(({ planetcolor }) => ({
-  display: 'flex',
-  alignItems: 'center',
-  gap: '12px',
-  marginBottom: '16px',
-  position: 'relative',
-  paddingLeft: '12px',
-  '&:before': {
-    content: '""',
-    position: 'absolute',
-    left: 0,
-    width: '3px',
-    height: 'calc(100% - 4px)',
-    background: planetcolor,
-    borderRadius: '4px',
-    opacity: 0.7,
-    top: '2px',
-  },
-  '&:after': {
-    content: '""',
-    position: 'absolute',
-    left: '12px',
-    right: '-12px',
-    bottom: '-8px',
-    height: '1px',
-    background: 'rgba(255, 255, 255, 0.06)',
-  },
-  '&:last-child': {
-    marginBottom: 0,
-    '&:after': {
-      display: 'none',
-    },
-  },
-}));
-
-const DataLabel = styled(Typography)({
-  color: 'rgba(255, 255, 255, 0.75)',
-  fontSize: '0.95rem',
-  minWidth: '140px',
-  fontWeight: '500',
-  letterSpacing: '0.5px',
-});
-
-const InfoValue = styled(Typography)({
-  color: 'rgba(255, 255, 255, 0.95)',
-  fontSize: '1rem',
-  fontWeight: '500',
-  letterSpacing: '0.5px',
-  flex: 1,
-  textAlign: 'right',
-  paddingLeft: '8px',
-});
-
-const InfoGrid = styled(Grid)({
-  display: 'grid',
-  gridTemplateColumns: '1fr 1fr',
-  gap: '24px',
-  marginBottom: 24,
-});
-
-const CloseButton = styled(IconButton)({
-  position: 'absolute',
-  top: 20,
-  right: 20,
-  color: 'rgba(255, 255, 255, 0.8)',
-  padding: '10px',
-  zIndex: 1,
-  transition: 'all 0.2s ease',
-  '&:hover': {
-    color: '#fff',
-    background: 'rgba(255, 255, 255, 0.15)',
-    transform: 'scale(1.1)',
-  },
-});
-
-const PlanetInfo = ({ planet, onClose }) => {
-  const handleClose = (event) => {
-    event.stopPropagation();
-    onClose();
-  };
-
-  const renderDataItem = (label, value) => (
-    <DataItem planetcolor={planet.color}>
-      <DataLabel>{label}:</DataLabel>
-      <InfoValue>{value}</InfoValue>
-    </DataItem>
-  );
+  const value = row.apiValue || row.localValue;
+  if (!value) return null;
 
   return (
-    <StyledCard planetcolor={planet.color}>
-      <CloseButton onClick={handleClose}>
-        <CloseIcon fontSize="small" />
-      </CloseButton>
-      
-      <Title variant="h4" planetcolor={planet.color}>
-        {planet.nome}
-      </Title>
-
-      <MainContent>
-        <InfoSection planetcolor={planet.color}>
-          <InfoLabel>
-            <StraightenIcon />
-            Dimensões
-          </InfoLabel>
-          {renderDataItem('Raio Médio', planet.caracteristicasFisicas.raioMedio)}
-          {renderDataItem('Raio Equatorial', planet.caracteristicasFisicas.raioEquatorial)}
-          {renderDataItem('Raio Polar', planet.caracteristicasFisicas.raioPolar)}
-        </InfoSection>
-
-        <InfoSection planetcolor={planet.color}>
-          <InfoLabel>
-            <ScaleIcon />
-            Massa e Densidade
-          </InfoLabel>
-          {renderDataItem('Massa', planet.caracteristicasFisicas.massa)}
-          {renderDataItem('Densidade', planet.caracteristicasFisicas.densidade)}
-          {renderDataItem('Volume', planet.caracteristicasFisicas.volume)}
-        </InfoSection>
-
-        <InfoSection planetcolor={planet.color}>
-          <InfoLabel>
-            <PublicIcon />
-            Órbita e Rotação
-          </InfoLabel>
-          {renderDataItem('Período Orbital', planet.orbita.periodoOrbital)}
-          {renderDataItem('Período de Rotação', planet.orbita.periodoRotacao)}
-          {renderDataItem('Inclinação Axial', planet.orbita.inclinacaoAxial)}
-        </InfoSection>
-
-        <InfoSection planetcolor={planet.color}>
-          <InfoLabel>
-            <SpeedIcon />
-            Gravidade
-          </InfoLabel>
-          {renderDataItem('Superficial', planet.gravidade.superficial)}
-          {renderDataItem('Vel. de Escape', planet.gravidade.velocidadeEscape)}
-        </InfoSection>
-
-        <InfoSection planetcolor={planet.color}>
-          <InfoLabel>
-            <NightsStayIcon />
-            Satélites
-          </InfoLabel>
-          {renderDataItem('Quantidade', `${planet.luas.quantidade} ${planet.luas.quantidade === 1 ? 'lua' : 'luas'}`)}
-        </InfoSection>
-
-        <InfoSection planetcolor={planet.color}>
-          <InfoLabel>
-            <AcUnitIcon />
-            Temperatura
-          </InfoLabel>
-          {renderDataItem('Média', planet.temperatura.media)}
-        </InfoSection>
-      </MainContent>
-    </StyledCard>
+    <div className="info-row">
+      <dt>{row.label}</dt>
+      <dd><DataValue value={value} /></dd>
+    </div>
   );
 };
 
-export default PlanetInfo; 
+const PlanetInfo = ({ onClose, onStep }) => {
+  const { selectedBody: body, apiStatus, apiData } = usePlanetContext();
+  const scrollRef = useRef(null);
+
+  // Ao trocar de corpo, volta o conteúdo para o topo
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [body?.id]);
+
+  if (!body) return null;
+
+  const loading = apiStatus === 'loading';
+  const sections = buildSections(body, apiData);
+  const previous = getAdjacentBody(body.id, -1);
+  const next = getAdjacentBody(body.id, 1);
+
+  const highlights = [
+    { label: 'Diâmetro', value: formatNumber(body.diameter, 0), unit: 'km' },
+    { label: 'Gravidade', value: formatNumber(body.gravity), unit: 'm/s²' },
+    { label: body.id === 'sol' ? 'Superfície' : 'Temp. média', value: formatNumber(body.averageTemp, 0), unit: '°C' }
+  ];
+
+  return (
+    <aside className="planet-info" style={{ '--body-color': body.color }} aria-label={`Informações sobre ${body.name}`}>
+      <header className="planet-info__header">
+        <div>
+          <p className="planet-info__category">{body.category}</p>
+          <h2 className="planet-info__name">{body.name}</h2>
+          <p className="planet-info__subtitle">{body.subtitle}</p>
+        </div>
+        <button type="button" className="icon-button" aria-label="Fechar painel" onClick={onClose}>
+          <CloseIcon size={18} />
+        </button>
+      </header>
+
+      <div className="planet-info__scroll" ref={scrollRef}>
+        <p className="planet-info__facts">{body.facts}</p>
+
+        <dl className="planet-info__highlights">
+          {highlights.map((item) => (
+            <div key={item.label}>
+              <dt>{item.label}</dt>
+              <dd>{item.value}<span>{item.unit}</span></dd>
+            </div>
+          ))}
+        </dl>
+
+        {sections.map((section) => (
+          <section key={section.title} className="planet-info__section">
+            <h3 className="section-title">{section.title}</h3>
+            <dl>
+              {section.rows.map((row) => <InfoRow key={row.label} row={row} loading={loading} />)}
+            </dl>
+          </section>
+        ))}
+
+        {body.id !== 'terra' && (
+          <section className="planet-info__section">
+            <h3 className="section-title">No seu céu agora</h3>
+            <SkyPosition body={body} />
+          </section>
+        )}
+
+        <p className={`planet-info__source is-${apiStatus}`}>
+          <span className="planet-info__source-dot" />
+          {apiStatus === 'ready' && 'Dados ao vivo · Le Système Solaire API'}
+          {apiStatus === 'loading' && 'Consultando a API…'}
+          {apiStatus === 'error' && 'API indisponível · exibindo valores de referência'}
+        </p>
+      </div>
+
+      <footer className="planet-info__footer">
+        <button type="button" className="text-button" onClick={() => onStep(-1)}>
+          <ChevronLeftIcon size={16} />
+          {previous.name}
+        </button>
+        <button type="button" className="text-button" onClick={() => onStep(1)}>
+          {next.name}
+          <ChevronRightIcon size={16} />
+        </button>
+      </footer>
+    </aside>
+  );
+};
+
+export default PlanetInfo;

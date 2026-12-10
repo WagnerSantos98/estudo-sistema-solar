@@ -1,69 +1,61 @@
-const planetNames = {
-  // Português para Francês
-  'sol': 'soleil',
-  'mercurio': 'mercure',
-  'venus': 'venus',
-  'terra': 'terre',
-  'marte': 'mars',
-  'jupiter': 'jupiter',
-  'saturno': 'saturne',
-  'urano': 'uranus',
-  'netuno': 'neptune',
-
-  // Inglês para Francês
-  'sun': 'soleil',
-  'mercury': 'mercure',
-  'earth': 'terre',
-  'mars': 'mars',
-  'saturn': 'saturne',
-  'uranus': 'uranus',
-  'neptune': 'neptune',
-
-  // Nomes em francês (para manter compatibilidade)
-  'soleil': 'soleil',
-  'mercure': 'mercure',
-  'terre': 'terre',
-  'mars': 'mars',
-  'jupiter': 'jupiter',
-  'saturne': 'saturne',
-  'uranus': 'uranus',
-  'neptune': 'neptune'
-};
-
-// Mapeamento de nomes em português
+// Corpos suportados: id da API (francês) -> nome em português
 const portugueseNames = {
-  'soleil': 'Sol',
-  'mercure': 'Mercúrio',
-  'venus': 'Vênus',
-  'terre': 'Terra',
-  'mars': 'Marte',
-  'jupiter': 'Júpiter',
-  'saturne': 'Saturno',
-  'uranus': 'Urano',
-  'neptune': 'Netuno'
+  soleil: 'Sol',
+  mercure: 'Mercúrio',
+  venus: 'Vênus',
+  terre: 'Terra',
+  lune: 'Lua',
+  mars: 'Marte',
+  jupiter: 'Júpiter',
+  saturne: 'Saturno',
+  uranus: 'Urano',
+  neptune: 'Netuno'
 };
 
-// Função para normalizar o nome (remover acentos e converter para minúsculas)
-const normalizeString = (str) => {
-  return str
+// Apelidos aceitos na rota (português, inglês e francês) -> id da API
+const aliases = {
+  // Português
+  sol: 'soleil',
+  mercurio: 'mercure',
+  venus: 'venus',
+  terra: 'terre',
+  lua: 'lune',
+  marte: 'mars',
+  jupiter: 'jupiter',
+  saturno: 'saturne',
+  urano: 'uranus',
+  netuno: 'neptune',
+
+  // Inglês
+  sun: 'soleil',
+  mercury: 'mercure',
+  earth: 'terre',
+  moon: 'lune',
+  mars: 'mars',
+  saturn: 'saturne',
+  uranus: 'uranus',
+  neptune: 'neptune'
+};
+
+// Remove acentos e converte para minúsculas
+const normalizeString = (str) =>
+  String(str)
+    .trim()
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
-};
+    .replace(/[̀-ͯ]/g, '');
 
-// Função para obter o nome em francês
+// Retorna o id em francês usado pela API, ou null se o corpo não for suportado
 const getFrenchName = (planetName) => {
-  const normalizedName = normalizeString(planetName);
-  return planetNames[normalizedName] || normalizedName;
+  const normalized = normalizeString(planetName);
+  if (portugueseNames[normalized]) return normalized;
+  return aliases[normalized] || null;
 };
 
-// Função para obter o nome em português
-const getPortugueseName = (frenchName) => {
-  return portugueseNames[frenchName] || frenchName;
-};
+const getPortugueseName = (frenchName) => portugueseNames[frenchName] || frenchName;
 
 module.exports = {
-  planetNames,
+  planetNames: aliases,
   getFrenchName,
   getPortugueseName
-}; 
+};

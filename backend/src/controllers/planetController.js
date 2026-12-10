@@ -1,33 +1,29 @@
 const planetService = require('../services/planetService');
 
+// Dados de corpos celestes mudam raramente: deixa a CDN da Vercel guardar por 1 dia
+const LONG_CACHE = 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800';
+// Posições no céu mudam continuamente: cache curto
+const SHORT_CACHE = 'public, max-age=60, s-maxage=300';
+
+const handle = (action, cacheHeader) => async (req, res) => {
+  try {
+    const data = await action(req);
+    res.set('Cache-Control', cacheHeader).json(data);
+  } catch (error) {
+    res.status(error.status || 500).json({ error: error.message });
+  }
+};
+
 class PlanetController {
-  async getPlanet(req, res) {
-    try {
-      const { planetName } = req.params;
-      const planetInfo = await planetService.getPlanetInfo(planetName);
-      res.json(planetInfo);
-    } catch (error) {
-      res.status(500).json({ error: error.message });
-    }
-  }
+  getPlanet = handle((req) => planetService.getPlanetInfo(req.params.planetName), LONG_CACHE);
 
-  async getAllPlanets(req, res) {
-    try {
-      const planets = await planetService.getAllPlanets();
-      res.json(planets);
-    } catch (error) {
-      res.status(500).json({ error: error.message });
-    }
-  }
+  getAllPlanets = handle(() => planetService.getAllPlanets(), LONG_CACHE);
 
-  async getSun(req, res) {
-    try {
-      const sunInfo = await planetService.getSunInfo();
-      res.json(sunInfo);
-    } catch (error) {
-      res.status(500).json({ error: error.message });
-    }
-  }
+  getSun = handle(() => planetService.getSunInfo(), LONG_CACHE);
+
+  getSkyPositions = handle((req) => planetService.getSkyPositions(req.query), SHORT_CACHE);
+
+  getKnownCount = handle(() => planetService.getKnownCount(), LONG_CACHE);
 }
 
-module.exports = new PlanetController(); 
+module.exports = new PlanetController();

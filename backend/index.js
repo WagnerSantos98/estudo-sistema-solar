@@ -1,9 +1,7 @@
 const express = require('express');
 const cors = require('cors');
-const dotenv = require('dotenv');
+const config = require('./src/config/config');
 const planetsRoutes = require('./src/routes/planetRoutes');
-
-dotenv.config();
 
 const app = express();
 
@@ -14,17 +12,17 @@ app.use(express.json());
 // Rotas
 app.use('/api', planetsRoutes);
 
-// Rota de teste
+// Rota de status
 app.get('/', (req, res) => {
-  res.json({ status: 'Hello World' });
+  res.json({ status: 'ok', apiKeyConfigured: Boolean(config.apiKey) });
 });
 
-
-  const PORT = process.env.PORT || 3000;
-  app.listen(PORT, () => {
-    console.log(`Servidor rodando na porta ${PORT}`);
+// Em ambiente local sobe o servidor; na Vercel o app é importado como função
+if (require.main === module) {
+  app.listen(config.port, () => {
+    console.log(`Servidor rodando na porta ${config.port}`);
   });
-
+}
 
 // Exportação para a Vercel
-module.exports = app; 
+module.exports = app;
