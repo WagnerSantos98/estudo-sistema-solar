@@ -1,0 +1,157 @@
+.toolbar {
+  position: fixed;
+  left: 50%;
+  bottom: var(--gap);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  transform: translateX(-50%);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.toolbar__group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.toolbar__group + .toolbar__group {
+  margin-left: 4px;
+  padding-left: 4px;
+  border-left: 1px solid var(--line);
+}
+
+.tool-button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 8px;
+  color: var(--text-muted);
+  border-radius: 5px;
+  transition: color 0.15s, background-color 0.15s;
+}
+
+.tool-button:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.tool-button.is-active {
+  color: var(--text);
+}
+
+.tool-button.is-active::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--accent);
+  transform: translateX(-50%);
+}
+
+/* Dica com o nome e o atalho, acima do botão */
+.tool-button[data-tooltip]::before {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  padding: 4px 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--text);
+  background: var(--panel-solid);
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 4px);
+  transition: opacity 0.15s, transform 0.15s;
+}
+
+.tool-button[data-tooltip]:hover::before,
+.tool-button[data-tooltip]:focus-visible::before {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  transition-delay: 0.25s;
+}
+
+.tool-date {
+  min-width: 112px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.tool-speed {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 78px;
+}
+
+.tool-speed__value {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1;
+}
+
+.tool-speed__steps {
+  display: flex;
+  gap: 3px;
+}
+
+.tool-speed__steps i {
+  width: 10px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--line-strong);
+}
+
+.tool-speed__steps i.is-on {
+  background: var(--accent);
+}
+
+/* Com o painel aberto em telas pequenas, a barra sobe acima dele */
+@media (max-width: 760px) {
+  .toolbar {
+    bottom: 12px;
+    max-width: calc(100vw - 16px);
+    overflow-x: auto;
+    scrollbar-width: none;
+    transition: bottom 0.25s ease;
+  }
+
+  .has-selection .toolbar {
+    bottom: calc(58vh + 10px);
+  }
+
+  /* No celular: zoom por pinça, sem atalhos de teclado nem tela cheia */
+  .tool-zoom,
+  .tool-help,
+  .tool-fullscreen,
+  .tool-button[data-tooltip]::before {
+    display: none;
+  }
+
+  .tool-date {
+    min-width: 96px;
+  }
+}
+
+@media (hover: none) {
+  .tool-button[data-tooltip]::before {
+    display: none;
+  }
+}

@@ -1,7 +1,8 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { getPlanetInfo, getSunInfo } from '../services/api';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { getKnownCount, getPlanetInfo, getSkyPositions } from '../services/api';
+import { getBodyById } from '../data/planetsData';
 
-const PlanetContext = createContext();
+const PlanetContext = createContext(null);
 
 export const usePlanetContext = () => {
   const context = useContext(PlanetContext);
@@ -11,66 +12,123 @@ export const usePlanetContext = () => {
   return context;
 };
 
+const SKY_REFRESH_MS = 5 * 60 * 1000;
+
+const getCurrentPosition = () =>
+  new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(new Error('Geolocalização não suportada neste navegador'));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => resolve({ latitude: coords.latitude, longitude: coords.longitude }),
+      (error) => reject(error),
+      { maximumAge: 10 * 60 * 1000, timeout: 10000 }
+    );
+  });
+
 export const PlanetProvider = ({ children }) => {
-  const [selectedPlanet, setSelectedPlanet] = useState(null);
-  const [selectedPlanetData, setSelectedPlanetData] = useState(null);
-  const [showInfo, setShowInfo] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
+  const [planetData, setPlanetData] = useState({ id: null, status: 'idle', data: null, error: null });
+  const [knownCount, setKnownCount] = useState({ status: 'loading', items: [] });
+  const [sky, setSky] = useState({ status: 'idle', data: null, error: null });
+  const [location, setLocation] = useState(null);
 
+  // Dados do corpo selecionado vindos da API (com cancelamento ao trocar de seleção)
   useEffect(() => {
-    const fetchPlanetData = async () => {
-      if (!selectedPlanet) return;
+    if (!selectedId) return undefined;
 
-      setLoading(true);
-      setError(null);
-      try {
-        let data;
-        if (selectedPlanet === 'Sol') {
-          data = await getSunInfo();
-        } else {
-          data = await getPlanetInfo(selectedPlanet.toLowerCase());
-        }
-        
-        // Adiciona a cor do planeta aos dados
-        data.color = getPlanetColor(selectedPlanet);
-        setSelectedPlanetData(data);
-        setShowInfo(true);
-      } catch (err) {
-        setError(err.message);
-        console.error('Erro ao buscar dados do planeta:', err);
-      } finally {
-        setLoading(false);
-      }
+    const controller = new AbortController();
+    setPlanetData({ id: selectedId, status: 'loading', data: null, error: null });
+
+    getPlanetInfo(selectedId, { signal: controller.signal })
+      .then((data) => setPlanetData({ id: selectedId, status: 'ready', data, error: null }))
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        console.error('Erro ao buscar dados do corpo celeste:', error);
+        setPlanetData({ id: selectedId, status: 'error', data: null, error: error.message });
+      });
+
+    return () => controller.abort();
+  }, [selectedId]);
+
+  // Contagem de corpos conhecidos para o painel de visão geral
+  useEffect(() => {
+    const controller = new AbortController();
+    getKnownCount({ signal: controller.signal })
+      .then((items) => setKnownCount({ status: 'ready', items }))
+      .catch(() => {
+        if (!controller.signal.aborted) setKnownCount({ status: 'error', items: [] });
+      });
+    return () => controller.abort();
+  }, []);
+
+  // Posições no céu: atualiza periodicamente depois que o usuário compartilha a localização
+  useEffect(() => {
+    if (!location) return undefined;
+
+    let controller;
+    const load = () => {
+      controller?.abort();
+      controller = new AbortController();
+      const { signal } = controller;
+      setSky((current) => ({ ...current, status: current.data ? 'ready' : 'loading' }));
+      getSkyPositions(location, { signal })
+        .then((data) => setSky({ status: 'ready', data, error: null }))
+        .catch((error) => {
+          if (!signal.aborted) setSky({ status: 'error', data: null, error: error.message });
+        });
     };
 
-    fetchPlanetData();
-  }, [selectedPlanet]);
-
-  const getPlanetColor = (planetName) => {
-    const colors = {
-      'Sol': '#FDB813',
-      'Mercúrio': '#FF6B3D',
-      'Vênus': '#FFD700',
-      'Terra': '#4B9FE1',
-      'Marte': '#FF4500',
-      'Júpiter': '#FFA500',
-      'Saturno': '#FFD700',
-      'Urano': '#00CED1',
-      'Netuno': '#4169E1'
+    load();
+    const interval = setInterval(load, SKY_REFRESH_MS);
+    return () => {
+      clearInterval(interval);
+      controller?.abort();
     };
-    return colors[planetName] || '#FFFFFF';
-  };
+  }, [location]);
 
-  const value = {
-    selectedPlanet,
-    setSelectedPlanet,
-    selectedPlanetData,
-    showInfo,
-    setShowInfo,
-    loading,
-    error
-  };
+  const requestSky = useCallback(async () => {
+    setSky({ status: 'locating', data: null, error: null });
+    try {
+      setLocation(await getCurrentPosition());
+    } catch (error) {
+      const denied = error?.code === 1;
+      setSky({
+        status: denied ? 'denied' : 'error',
+        data: null,
+        error: denied ? 'Permissão de localização negada' : 'Não foi possível obter sua localização'
+      });
+    }
+  }, []);
+
+  // Se a permissão já foi concedida antes, carrega o céu sem perguntar de novo
+  useEffect(() => {
+    navigator.permissions?.query({ name: 'geolocation' })
+      .then((status) => {
+        if (status.state === 'granted') requestSky();
+      })
+      .catch(() => {});
+  }, [requestSky]);
+
+  const selectBody = useCallback((id) => {
+    setSelectedId(id && getBodyById(id) ? id : null);
+  }, []);
+
+  const value = useMemo(() => {
+    const isCurrent = planetData.id === selectedId;
+    return {
+      selectedId,
+      selectedBody: getBodyById(selectedId),
+      selectBody,
+      apiStatus: isCurrent ? planetData.status : 'loading',
+      apiData: isCurrent ? planetData.data : null,
+      apiError: isCurrent ? planetData.error : null,
+      knownCount,
+      sky,
+      requestSky
+    };
+  }, [selectedId, selectBody, planetData, knownCount, sky, requestSky]);
 
   return (
     <PlanetContext.Provider value={value}>
@@ -79,4 +137,4 @@ export const PlanetProvider = ({ children }) => {
   );
 };
 
-export default PlanetContext; 
+export default PlanetContext;

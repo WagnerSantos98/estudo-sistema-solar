@@ -1,0 +1,6 @@
+.solar-system {
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+  touch-action: none;
+}
