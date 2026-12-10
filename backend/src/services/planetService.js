@@ -14,10 +14,16 @@ class HttpError extends Error {
   }
 }
 
-const describeUpstreamError = (error) =>
-  error.response?.status === 401
-    ? 'chave da API ausente ou inválida (configure API_SYSTEM_SOLAR)'
-    : error.message;
+const describeUpstreamError = (error) => {
+  const status = error.response?.status;
+  if (status === 401) return 'chave da API ausente ou inválida (configure API_SYSTEM_SOLAR)';
+  if (status === 404) {
+    // Mostra a URL chamada (sem a chave) para facilitar o diagnóstico de API_BASE_URL
+    const url = `${error.config?.baseURL || ''}${error.config?.url || ''}`;
+    return `endereço não encontrado na API externa (${url}); verifique API_BASE_URL`;
+  }
+  return error.message;
+};
 
 class PlanetService {
   constructor() {

@@ -14,7 +14,7 @@ app.use('/api', planetsRoutes);
 
 // Rota de status
 app.get('/', (req, res) => {
-  res.json({ status: 'ok', apiKeyConfigured: Boolean(config.apiKey) });
+  res.json({ status: 'ok', apiBaseUrl: config.apiBaseUrl, apiKeyConfigured: Boolean(config.apiKey) });
 });
 
 // Em ambiente local sobe o servidor; na Vercel o app é importado como função
