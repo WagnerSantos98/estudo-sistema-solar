@@ -84,10 +84,11 @@ npm run dev
 
 ```bash
 cd frontend
-echo "VITE_API_URL=http://localhost:3000/api" > .env.local
 npm install
 npm run dev
 ```
+
+O `npm run dev` usa o backend local (`.env.development`) e o `npm run build` usa o backend publicado (`.env.production`).
 
 ## Como usar
 
